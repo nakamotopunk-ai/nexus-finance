@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Nexus Finance Pro</title>
+    
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="nexus_icon.jpg"> 
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        :root {
+            --bg-grad-start: #0f172a; --bg-grad-end: #1e293b;
+            --card-bg: rgba(30, 41, 59, 0.7); --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+        }
+        .light-mode {
+            --bg-grad-start: #f8fafc; --bg-grad-end: #f1f5f9;
+            --card-bg: rgba(255, 255, 255, 0.9); --card-border: rgba(203, 213, 225, 0.6);
+            --text-main: #1e293b;
+        }
+        body {
+            background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-end));
+            min-height: 100vh; color: var(--text-main); font-family: 'Outfit', sans-serif;
+            transition: all 0.4s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .glass-card {
+            background: var(--card-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border); border-radius: 1.5rem;
+        }
+        .inv-link:hover { text-decoration: underline; opacity: 0.8; color: #34d399; }
+        
+        /* Animaciones del Instalador */
+        #install-prompt {
+            position: fixed; bottom: 0; left: 0; right: 0; 
+            background: rgba(15, 23, 42, 0.98); backdrop-filter: blur(15px);
+            padding: 24px; z-index: 9999; border-top: 1px solid rgba(255,255,255,0.1);
+            display: none; transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 24px 24px 0 0;
+        }
+        #install-prompt.visible { transform: translateY(0); }
+        @keyframes bounce-arrow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
+        .ios-arrow { animation: bounce-arrow 1.5s infinite; }
+
+        #chat-overlay {
+            position: fixed; bottom: 0; right: 0; left: 0; height: 75vh;
+            background: var(--card-bg); backdrop-filter: blur(20px);
+            border-radius: 24px 24px 0 0; z-index: 100; display: none; flex-direction: column;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.4);
+        }
+        .bot-notification::after {
+            content: ''; position: absolute; top: -2px; right: -2px;
+            width: 10px; height: 10px; background: #ef4444; border-radius: 50%;
+            border: 2px solid var(--bg-grad-start);
+        }
+        @media (min-width: 640px) { #chat-overlay { width: 380px; left: auto; right: 20px; bottom: 20px; border-radius: 24px; } }
+    </style>
+</head>
+
+<body class="p-4 pb-32">
+    <div id="install-prompt">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                <img src="nexus_icon.jpg" class="w-8 h-8 rounded-lg" alt=""> Instalar Nexus
+            </h3>
+            <button onclick="closeInstall()" class="text-gray-400 text-xl p-2">✕</button>
+        </div>
+        <div id="android-install" class="hidden">
+            <p class="text-sm text-gray-300 mb-5">Instala la app para un acceso instantáneo y mejor rendimiento.</p>
+            <button id="btn-install-android" class="w-full bg-blue-600 text-white font-extrabold py-4 rounded-2xl shadow-blue-500/20 shadow-lg">
+                INSTALAR AHORA
+            </button>
+        </div>
+        <div id="ios-install" class="hidden text-center">
+            <p class="text-sm text-gray-300">Toca <span class="text-blue-400 font-bold">Compartir</span> y luego <span class="text-blue-400 font-bold">"Agregar a Inicio"</span></p>
+            <div class="ios-arrow mt-4 text-3xl">⬇️</div>
+        </div>
+    </div>
+
+    <div class="max-w-md mx-auto space-y-6">
+        <header class="flex items-center justify-between">
+            <img src="logotipo financeb.png" alt="Nexus" class="h-10 object-contain">
+            <div class="flex gap-2">
+                <button onclick="toggleTheme()" class="p-2 glass-card text-lg">☀️</button>
+                <button onclick="toggleChat()" id="bot-btn" class="p-2 glass-card text-lg relative">🤖</button>
+            </div>
+        </header>
+
+        <div class="glass-card p-6">
+            <p class="text-[10px] uppercase font-bold opacity-60 tracking-widest">Saldo Disponible</p>
+            <h1 id="totalBalance" class="text-4xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">$0.00</h1>
+            
+            <div class="mt-4 grid grid-cols-3 gap-2 text-[10px] text-center">
+                <div class="p-2 bg-blue-500/10 rounded-lg border border-blue-500/20">
+                    <span class="opacity-70">Fijos</span>
+                    <span id="val-fijos" class="block font-bold text-blue-400 mt-1">$0</span>
+                </div>
+                <div class="p-2 bg-amber-500/10 rounded-lg border border-amber-500/20">
+                    <span class="opacity-70">Necesarios</span>
+                    <span id="val-necesarios" class="block font-bold text-amber-400 mt-1">$0</span>
+                </div>
+                <div class="p-2 bg-red-500/10 rounded-lg border border-red-500/20">
+                    <span class="opacity-70">Evitables</span>
+                    <span id="val-innecesarios" class="block font-bold text-red-400 mt-1">$0</span>
+                </div>
+            </div>
+            
+            <div class="mt-6 h-32 flex justify-center">
+                <canvas id="myChart"></canvas>
+            </div>
+        </div>
+
+        <div id="lists-container" class="space-y-6">
+            <section id="sec-ingresos">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-bold uppercase text-emerald-500 tracking-wider">💰 Ingresos</h2>
+                    <button onclick="addRow('ingresos')" class="text-[10px] bg-emerald-500/20 text-emerald-500 border border-emerald-500/50 px-3 py-1 rounded-full font-bold">+ AÑADIR</button>
+                </div>
+                <div id="ingresos-list" class="space-y-2"></div>
+            </section>
+            
+            <section id="sec-fijos">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-bold uppercase text-blue-500 tracking-wider">🏠 Fijos</h2>
+                    <button onclick="addRow('fijos')" class="text-[10px] bg-blue-500/20 text-blue-500 border border-blue-500/50 px-3 py-1 rounded-full font-bold">+ AÑADIR</button>
+                </div>
+                <div id="fijos-list" class="space-y-2"></div>
+            </section>
+
+            <section id="sec-necesarios">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-bold uppercase text-amber-500 tracking-wider">🛒 Necesarios</h2>
+                    <button onclick="addRow('necesarios')" class="text-[10px] bg-amber-500/20 text-amber-500 border border-amber-500/50 px-3 py-1 rounded-full font-bold">+ AÑADIR</button>
+                </div>
+                <div id="necesarios-list" class="space-y-2"></div>
+            </section>
+
+            <section id="sec-innecesarios">
+                <div class="flex justify-between items-center mb-2">
+                    <h2 class="text-xs font-bold uppercase text-red-500 tracking-wider">🍿 Evitables</h2>
+                    <button onclick="addRow('innecesarios')" class="text-[10px] bg-red-500/20 text-red-500 border border-red-500/50 px-3 py-1 rounded-full font-bold">+ AÑADIR</button>
+                </div>
+                <div id="innecesarios-list" class="space-y-2"></div>
+            </section>
+        </div>
+
+        <div class="glass-card p-5 border-l-4 border-emerald-500">
+            <h3 class="text-xs font-black text-emerald-500 uppercase mb-4 tracking-widest">📈 Inversiones</h3>
+            <div class="space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <a href="https://www.cetesdirecto.com/" target="_blank" class="inv-link flex items-center gap-1 text-[11px] font-bold w-20 text-emerald-400">CETES ↗</a>
+                    <input type="number" id="inv-cetes" oninput="saveInv()" placeholder="$0" class="flex-1 bg-transparent border-b border-white/10 text-right text-sm py-1 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <a href="https://bitso.com/" target="_blank" class="inv-link flex items-center gap-1 text-[11px] font-bold w-20 text-blue-400">BITSO ↗</a>
+                    <input type="number" id="inv-bitso" oninput="saveInv()" placeholder="$0" class="flex-1 bg-transparent border-b border-white/10 text-right text-sm py-1 focus:outline-none focus:border-blue-500">
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-white/5 flex justify-between">
+                <span class="text-[10px] opacity-50 uppercase">Patrimonio Total</span>
+                <span id="totalInv" class="text-lg font-bold text-emerald-400">$0.00</span>
+            </div>
+        </div>
+
+        <button onclick="manualSaveAndExit()" class="w-full py-4 glass-card bg-slate-800 text-white text-[10px] font-bold uppercase tracking-widest hover:bg-slate-700 transition-all">
+            💾 Guardar Sesión
+        </button>
+    </div>
+
+    <div id="chat-overlay">
+        <div class="p-4 border-b border-white/10 flex justify-between items-center">
+            <span class="font-bold text-sm text-blue-400">✨ Nexus AI</span>
+            <button onclick="toggleChat()" class="text-2xl opacity-60">&times;</button>
+        </div>
+        <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 text-sm"></div>
+        <div class="p-4 border-t border-white/10 flex gap-2">
+            <input type="text" id="chat-input" placeholder="Pregunta a Nexus..." class="flex-1 bg-white/5 border-none rounded-xl px-4 py-2 text-sm focus:ring-1 focus:ring-blue-500" onkeypress="if(event.key==='Enter') sendChat()">
+            <button onclick="sendChat()" class="bg-blue-600 px-4 rounded-xl text-white font-bold">➤</button>
+        </div>
+    </div>
+
+    <script>
+        // === LÓGICA DE INSTALACIÓN PWA ===
+        let deferredPrompt;
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js'); });
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (!isStandalone) showInstallPrompt('android');
+        });
+
+        function detectIOS() { return /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()); }
+
+        function showInstallPrompt(platform) {
+            const prompt = document.getElementById('install-prompt');
+            prompt.style.display = 'block';
+            setTimeout(() => prompt.classList.add('visible'), 100);
+            if (platform === 'android') document.getElementById('android-install').classList.remove('hidden');
+            else if (platform === 'ios') document.getElementById('ios-install').classList.remove('hidden');
+        }
+
+        function closeInstall() {
+            document.getElementById('install-prompt').classList.remove('visible');
+            setTimeout(() => document.getElementById('install-prompt').style.display = 'none', 400);
+        }
+
+        document.getElementById('btn-install-android')?.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') closeInstall();
+                deferredPrompt = null;
+            }
+        });
+
+        // === LÓGICA DE DATOS Y CÁLCULOS ===
+        let curM = new Date().toISOString().slice(0, 7);
+        let db = JSON.parse(localStorage.getItem('nx_v3_master')) || {};
+        let inv = JSON.parse(localStorage.getItem('nx_inv_v3')) || { cetes: 0, bitso: 0 };
+        let config = JSON.parse(localStorage.getItem('nx_cfg_v3')) || { theme: 'dark' };
+        let chart;
+
+        window.onload = () => {
+            if (config.theme === 'light') document.body.classList.add('light-mode');
+            initChart(); render(); calcInv();
+            
+            // Bienvenida y Notificación de la IA
+            setTimeout(() => document.getElementById('bot-btn').classList.add('bot-notification'), 1500);
+            setTimeout(() => {
+                addMsg("¡Hola! Soy **Nexus**, tu estratega financiero. 🧠 Veo que tu saldo está en $0.00. ¿Empezamos registrando tus ingresos del mes o prefieres que te explique cómo invertir?", 'bot');
+            }, 2500);
+
+            if (!isStandalone && detectIOS()) setTimeout(() => showInstallPrompt('ios'), 4000);
+        };
+
+        function render() {
+            if (!db[curM]) db[curM] = { ingresos: [], fijos: [], necesarios: [], innecesarios: [] };
+            ['ingresos', 'fijos', 'necesarios', 'innecesarios'].forEach(cat => {
+                const cont = document.getElementById(cat + '-list');
+                cont.innerHTML = '';
+                db[curM][cat].forEach((item, i) => {
+                    const div = document.createElement('div');
+                    div.className = "flex gap-2 animate-fade-in";
+                    div.innerHTML = `
+                        <input type="text" value="${item.name}" oninput="upd('${cat}',${i},'name',this.value)" placeholder="Concepto" class="flex-1 bg-white/5 border-none rounded-lg px-3 py-2 text-xs text-white">
+                        <input type="number" value="${item.amount}" oninput="upd('${cat}',${i},'amount',this.value)" placeholder="$0" class="w-20 bg-white/5 border-none rounded-lg px-2 py-2 text-xs text-right font-bold text-white">
+                        <button onclick="del('${cat}',${i})" class="text-red-400 px-2">✕</button>
+                    `;
+                    cont.appendChild(div);
+                });
+            });
+            calc();
+        }
+
+        function upd(c, i, f, v) { db[curM][c][i][f] = f === 'amount' ? parseFloat(v) || 0 : v; save(); calc(); }
+        function addRow(cat) { db[curM][cat].push({ name: '', amount: '' }); render(); }
+        function del(c, i) { db[curM][c].splice(i, 1); save(); render(); }
+        function save() { localStorage.setItem('nx_v3_master', JSON.stringify(db)); }
+
+        function calc() {
+            const d = db[curM];
+            const s = { 
+                ing: d.ingresos.reduce((a,b)=>a+(b.amount||0),0), 
+                fij: d.fijos.reduce((a,b)=>a+(b.amount||0),0), 
+                nec: d.necesarios.reduce((a,b)=>a+(b.amount||0),0), 
+                inn: d.innecesarios.reduce((a,b)=>a+(b.amount||0),0) 
+            };
+            const tg = s.fij + s.nec + s.inn;
+            document.getElementById('totalBalance').innerText = `$${(s.ing - tg).toLocaleString('es-MX', {minimumFractionDigits:2})}`;
+            document.getElementById('val-fijos').innerText = `$${s.fij.toLocaleString()}`;
+            document.getElementById('val-necesarios').innerText = `$${s.nec.toLocaleString()}`;
+            document.getElementById('val-innecesarios').innerText = `$${s.inn.toLocaleString()}`;
+            if(chart) {
+                chart.data.datasets[0].data = tg === 0 ? [1] : [s.fij, s.nec, s.inn];
+                chart.data.datasets[0].backgroundColor = tg === 0 ? ['#334155'] : ['#3b82f6', '#f59e0b', '#ef4444'];
+                chart.update();
+            }
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('myChart').getContext('2d');
+            chart = new Chart(ctx, { type: 'doughnut', data: { datasets: [{ data: [1], backgroundColor: ['#334155'], borderWidth: 0, cutout: '85%' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        }
+
+        function saveInv() {
+            inv.cetes = parseFloat(document.getElementById('inv-cetes').value) || 0;
+            inv.bitso = parseFloat(document.getElementById('inv-bitso').value) || 0;
+            localStorage.setItem('nx_inv_v3', JSON.stringify(inv)); 
+            calcInv();
+        }
+        function calcInv() { document.getElementById('totalInv').innerText = `$${(inv.cetes + inv.bitso).toLocaleString('es-MX', {minimumFractionDigits:2})}`; }
+        function toggleTheme() { document.body.classList.toggle('light-mode'); config.theme = document.body.classList.contains('light-mode') ? 'light' : 'dark'; localStorage.setItem('nx_cfg_v3', JSON.stringify(config)); }
+        
+        // === LÓGICA DEL CHAT ===
+        function toggleChat() { 
+            const c = document.getElementById('chat-overlay'); 
+            c.style.display = c.style.display === 'flex' ? 'none' : 'flex'; 
+            document.getElementById('bot-btn').classList.remove('bot-notification');
+        }
+        function addMsg(t, type) {
+            const m = document.getElementById('chat-messages');
+            const d = document.createElement('div');
+            d.className = type === 'user' ? 'ml-auto bg-blue-600 text-white p-3 rounded-2xl rounded-tr-none max-w-[85%]' : 'mr-auto bg-white/10 text-gray-200 p-3 rounded-2xl rounded-tl-none max-w-[85%] border border-white/5';
+            d.innerHTML = marked.parse(t);
+            m.appendChild(d); m.scrollTop = m.scrollHeight;
+        }
+        async function sendChat() {
+            const inp = document.getElementById('chat-input');
+            const txt = inp.value.trim(); if (!txt) return;
+            addMsg(txt, 'user'); inp.value = '';
+            try {
+                const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent("Eres Nexus, asesor financiero. Saldo actual: " + document.getElementById('totalBalance').innerText + ". Usuario pregunta: " + txt)}?model=openai`);
+                addMsg(await res.text(), 'bot');
+            } catch (e) { addMsg("⚠️ Error de conexión.", 'bot'); }
+        }
+        function manualSaveAndExit() { save(); alert("✅ Sesión guardada localmente."); }
+    </script>
+</body>
+</html>
